@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 天气助手</title>
+    <style>
+        /* ====================================================
+           CSS 样式：控制页面的外观
+           ==================================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box; /* 让宽度计算包含padding */
+        }
+
+        body {
+            font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; /* 至少占满整个视口高度 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            width: 100%;
+            max-width: 600px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 32px;
+            font-size: 14px;
+        }
+
+        /* 搜索框区域 */
+        .search-box {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+
+        .search-box input {
+            flex: 1; /* 占剩余所有空间 */
+            padding: 14px 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 16px;
+            outline: none; /* 去掉默认的蓝色边框 */
+            transition: border-color 0.3s; /* 动画过渡 */
+        }
+
+        .search-box input:focus {
+            border-color: #667eea; /* 聚焦时变紫色 */
+        }
+
+        .search-box button {
+            padding: 14px 24px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: opacity 0.3s;
+        }
+
+        .search-box button:hover { opacity: 0.85; }
+        .search-box button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* 加载动画 */
+        .loading {
+            display: none; /* 默认隐藏 */
+            text-align: center;
+            padding: 30px;
+            color: #667eea;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #f0f0f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 错误提示 */
+        .error-box {
+            display: none;
+            background: #fff3f3;
+            border: 1px solid #ffcdd2;
+            border-radius: 12px;
+            padding: 16px 20px;
+            color: #c62828;
+            margin-bottom: 20px;
+        }
+
+        /* 天气结果卡片 */
+        .result-card {
+            display: none; /* 默认隐藏，查询成功后显示 */
+        }
+
+        /* 城市信息头部 */
+        .city-header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .city-name {
+            font-size: 26px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .weather-desc {
+            font-size: 16px;
+            opacity: 0.85;
+            margin-bottom: 16px;
+        }
+
+        .temperature {
+            font-size: 64px;
+            font-weight: 300;
+            line-height: 1;
+        }
+
+        /* 天气数据格子 */
+        .weather-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr; /* 两列等宽 */
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .weather-item {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .weather-item .label {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 6px;
+        }
+
+        .weather-item .value {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        /* AI 建议区域 */
+        .ai-suggestion {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            border-radius: 0 12px 12px 0;
+            padding: 20px;
+        }
+
+        .ai-suggestion h3 {
+            color: #667eea;
+            margin-bottom: 12px;
+            font-size: 16px;
+        }
+
+        .ai-suggestion p {
+            color: #444;
+            line-height: 1.8;
+            font-size: 14px;
+            /* 保留换行符，让AI的分段显示正确 */
+            white-space: pre-wrap;
+        }
+
+        /* 快捷城市按钮 */
+        .quick-cities {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .quick-cities span {
+            font-size: 13px;
+            color: #888;
+            display: flex;
+            align-items: center;
+        }
+
+        .city-btn {
+            padding: 6px 14px;
+            background: #f0f4ff;
+            color: #667eea;
+            border: 1px solid #c5cae9;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+
+        .city-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌤️ AI 天气助手</h1>
+        <p class="subtitle">输入城市名，获取天气信息和 AI 出行建议</p>
+
+        <!-- 搜索框 -->
+        <div class="search-box">
+            <input
+                type="text"
+                id="cityInput"
+                placeholder="输入城市名（如 Tokyo、上海、London）"
+                autocomplete="off"
+            />
+            <button id="searchBtn" onclick="searchWeather()">查询</button>
+        </div>
+
+        <!-- 快捷城市 -->
+        <div class="quick-cities">
+            <span>快捷：</span>
+            <button class="city-btn" onclick="quickSearch('Tokyo')">东京</button>
+            <button class="city-btn" onclick="quickSearch('Shanghai')">上海</button>
+            <button class="city-btn" onclick="quickSearch('Beijing')">北京</button>
+            <button class="city-btn" onclick="quickSearch('London')">伦敦</button>
+            <button class="city-btn" onclick="quickSearch('New York')">纽约</button>
+            <button class="city-btn" onclick="quickSearch('Sydney')">悉尼</button>
+        </div>
+
+        <!-- 加载中提示 -->
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>正在查询天气并生成AI建议...</p>
+        </div>
+
+        <!-- 错误提示 -->
+        <div class="error-box" id="errorBox">
+            <strong>❌ 查询失败：</strong>
+            <span id="errorMsg"></span>
+        </div>
+
+        <!-- 天气结果 -->
+        <div class="result-card" id="resultCard">
+            <!-- 城市 + 温度 -->
+            <div class="city-header">
+                <div class="city-name" id="cityName"></div>
+                <div class="weather-desc" id="weatherDesc"></div>
+                <div class="temperature" id="temperature"></div>
+            </div>
+
+            <!-- 天气数据格 -->
+            <div class="weather-grid">
+                <div class="weather-item">
+                    <div class="label">体感温度</div>
+                    <div class="value" id="feelsLike"></div>
+                </div>
+                <div class="weather-item">
+                    <div class="label">湿度</div>
+                    <div class="value" id="humidity"></div>
+                </div>
+                <div class="weather-item">
+                    <div class="label">风速</div>
+                    <div class="value" id="windSpeed"></div>
+                </div>
+                <div class="weather-item">
+                    <div class="label">降水量</div>
+                    <div class="value" id="precipitation"></div>
+                </div>
+            </div>
+
+            <!-- AI 建议 -->
+            <div class="ai-suggestion">
+                <h3>🤖 AI 出行建议</h3>
+                <p id="aiSuggestion"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ============================================================
+    // JavaScript：控制页面的交互逻辑
+    // 核心任务：发送请求给Flask后端，接收数据，更新页面
+    // ============================================================
+
+    // 快捷城市按钮：自动填入城市名并搜索
+    function quickSearch(city) {
+        document.getElementById("cityInput").value = city;
+        searchWeather();
+    }
+
+    // 主搜索函数
+    async function searchWeather() {
+        // 获取输入框的值，去掉首尾空格
+        const city = document.getElementById("cityInput").value.trim();
+
+        if (!city) {
+            showError("请输入城市名称");
+            return;
+        }
+
+        // 进入"加载中"状态：显示转圈，隐藏旧结果
+        setLoading(true);
+
+        try {
+            // =========================================
+            // 核心：用 fetch API 向Flask后端发送请求
+            // fetch 是浏览器内置的网络请求工具（类似Python的requests）
+            // =========================================
+            const response = await fetch("/weather", {
+                method: "POST",  // 和 app.py 里 methods=["POST"] 对应
+
+                // headers 告诉服务器我们发的是什么格式的数据
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+
+                // body 是请求的"包裹内容"，格式：key=value
+                // encodeURIComponent 处理中文城市名，避免乱码
+                body: `city=${encodeURIComponent(city)}`
+            });
+
+            // 把服务器返回的 JSON 字符串解析成 JavaScript 对象
+            const data = await response.json();
+
+            if (data.success) {
+                // 成功：展示天气数据和AI建议
+                showResult(data.weather, data.suggestion);
+            } else {
+                // 后端返回了错误信息（如城市不存在）
+                showError(data.error || "查询失败，请稍后重试");
+            }
+
+        } catch (err) {
+            // 网络错误（断网、服务器挂了等）
+            showError("网络错误，请检查Flask服务是否在运行");
+            console.error(err); // 在浏览器控制台打印详细错误，方便调试
+        } finally {
+            // finally 块无论成功或失败都会执行
+            setLoading(false);
+        }
+    }
+
+    // 显示天气结果到页面上
+    function showResult(weather, suggestion) {
+        // 隐藏错误框，显示结果卡片
+        document.getElementById("errorBox").style.display = "none";
+        document.getElementById("resultCard").style.display = "block";
+
+        // 把后端传来的数据填入对应的HTML元素
+        // 城市名（如果有国家就显示国家）
+        const cityDisplay = weather.country
+            ? `${weather.city}, ${weather.country}`
+            : weather.city;
+        document.getElementById("cityName").textContent = cityDisplay;
+
+        document.getElementById("weatherDesc").textContent = weather.description;
+        document.getElementById("temperature").textContent = `${weather.temperature}°C`;
+        document.getElementById("feelsLike").textContent = `${weather.feels_like}°C`;
+        document.getElementById("humidity").textContent = `${weather.humidity}%`;
+        document.getElementById("windSpeed").textContent = `${weather.wind_speed} km/h`;
+        document.getElementById("precipitation").textContent = `${weather.precipitation} mm`;
+
+        // AI建议（可能有换行，用 pre-wrap 保留格式）
+        document.getElementById("aiSuggestion").textContent = suggestion;
+    }
+
+    // 显示错误信息
+    function showError(msg) {
+        document.getElementById("resultCard").style.display = "none";
+        const errorBox = document.getElementById("errorBox");
+        document.getElementById("errorMsg").textContent = msg;
+        errorBox.style.display = "block";
+    }
+
+    // 控制加载状态
+    function setLoading(isLoading) {
+        const btn = document.getElementById("searchBtn");
+        const loading = document.getElementById("loading");
+        const resultCard = document.getElementById("resultCard");
+
+        if (isLoading) {
+            btn.disabled = true;
+            btn.textContent = "查询中...";
+            loading.style.display = "block";
+            resultCard.style.display = "none";
+            document.getElementById("errorBox").style.display = "none";
+        } else {
+            btn.disabled = false;
+            btn.textContent = "查询";
+            loading.style.display = "none";
+        }
+    }
+
+    // 按回车键也可以搜索（用户体验优化）
+    document.getElementById("cityInput").addEventListener("keypress", function(e) {
+        if (e.key === "Enter") {
+            searchWeather();
+        }
+    });
+    </script>
+</body>
+</html>
